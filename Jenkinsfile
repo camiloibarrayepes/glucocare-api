@@ -37,6 +37,7 @@ pipeline {
 
                 sh '''
                     docker build \
+                      --platform linux/amd64 \
                       --tag "$IMAGE:$IMAGE_TAG" \
                       --tag "$IMAGE:$BUILD_TAG" \
                       .
