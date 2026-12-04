@@ -42,9 +42,9 @@ jobs:
         if: always()
         run: |
           REPORT_DATE=$(date -u +'%Y-%m-%d_%H-%M-%S')
-          mkdir -p reports/$REPORT_DATE
+          mkdir -p "reports/$REPORT_DATE"
           if [ -d coverage ]; then
-            cp -r coverage reports/$REPORT_DATE/
+            cp -R coverage "reports/$REPORT_DATE/"
           fi
 
       # 7. Publicación del reporte
@@ -86,3 +86,83 @@ jobs:
       # 3. Análisis de vulnerabilidades
       - name: Ejecutar CodeQL
         uses: github/codeql-action/analyze@v4
+  
+  # Análisis de calidad con SonarQube local
+  sonarqube-local:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build-and-test, security-analysis]
+    runs-on: [self-hosted, linux, ARM64, glucocare-local]
+    timeout-minutes: 20
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Descargar reporte de cobertura
+        uses: actions/download-artifact@v4
+        with:
+          name: test-coverage-${{ github.run_id }}
+          path: reports/
+
+      - name: Restaurar reporte LCOV
+        run: |
+          mkdir -p coverage
+          LCOV_FILE=$(find reports -name lcov.info -print -quit)
+          test -n "$LCOV_FILE"
+          cp "$LCOV_FILE" coverage/lcov.info
+
+      - name: SonarQube Local Scan
+        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        with:
+          args: >
+            -Dproject.settings=sonar-local.properties
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_LOCAL_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_LOCAL_HOST_URL }}
+
+  # Análisis de vulnerabilidades en dependencias con Snyk
+  snyk-analysis:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v5
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Instalar Snyk CLI
+        run: npm install -g snyk@1.1309.0
+
+      - name: Analizar vulnerabilidades
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          mkdir -p security/reports
+          snyk test --dev \
+            --severity-threshold=high \
+            --json-file-output=security/reports/snyk-report.json
+
+      - name: Publicar informe de seguridad
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: snyk-report-${{ github.run_id }}
+          path: security/reports/snyk-report.json
+          retention-days: 7  
