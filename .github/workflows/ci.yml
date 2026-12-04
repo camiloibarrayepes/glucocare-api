@@ -109,7 +109,7 @@ jobs:
           cp "$LCOV_FILE" coverage/lcov.info
 
       - name: SonarQube Cloud Scan
-        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
@@ -152,7 +152,7 @@ jobs:
           cp "$LCOV_FILE" coverage/lcov.info
 
       - name: SonarQube Local Scan
-        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         with:
           args: >
             -Dproject.settings=sonar-local.properties
@@ -179,10 +179,10 @@ jobs:
           cache: 'npm'
 
       - name: Instalar dependencias
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Instalar Snyk CLI
-        run: npm install -g snyk@1.1309.0
+        run: npm install -g snyk@1.1309.0 --ignore-scripts
 
       - name: Analizar vulnerabilidades
         env:
