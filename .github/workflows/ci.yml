@@ -56,13 +56,6 @@ jobs:
           path: reports/
           retention-days: 7
 
-      # 8. Análisis de calidad con SonarQube
-      - name: SonarQube Scan
-        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-        uses: SonarSource/sonarqube-scan-action@v8.5.1
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-
   # Análisis de seguridad con GitHub CodeQL
   security-analysis:
     runs-on: ubuntu-latest
@@ -87,6 +80,39 @@ jobs:
       - name: Ejecutar CodeQL
         uses: github/codeql-action/analyze@v4
   
+  # Análisis de calidad con SonarQube Cloud
+  sonarqube-cloud:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: [build-and-test]
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Descargar reporte de cobertura
+        uses: actions/download-artifact@v4
+        with:
+          name: test-coverage-${{ github.run_id }}
+          path: reports/
+
+      - name: Restaurar reporte LCOV
+        run: |
+          mkdir -p coverage
+          LCOV_FILE=$(find reports -name lcov.info -print -quit)
+          test -n "$LCOV_FILE"
+          cp "$LCOV_FILE" coverage/lcov.info
+
+      - name: SonarQube Cloud Scan
+        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
   # Análisis de calidad con SonarQube local
   sonarqube-local:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
