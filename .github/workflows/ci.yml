@@ -130,6 +130,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Configurar Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Verificar Node.js
+        run: node --version
+
       - name: Descargar reporte de cobertura
         uses: actions/download-artifact@v4
         with:
